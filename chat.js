@@ -1,46 +1,57 @@
-// Vercel Serverless Function
-// APIキーはここ（サーバー側）だけで使う。フロントには絶対に置かない。
+# Level Me — 配布用プロトタイプ
 
-export default async function handler(req, res) {
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "POST only" });
-  }
+5人にURLを渡して試してもらうための最小構成。
 
-  const { system, userText } = req.body || {};
-  if (typeof system !== "string" || typeof userText !== "string") {
-    return res.status(400).json({ error: "bad request" });
-  }
-  // 想定外に長い入力を弾く（コスト事故の防止）
-  if (userText.length > 8000) {
-    return res.status(413).json({ error: "too long" });
-  }
+## 中身
 
-  try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": process.env.ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: "claude-sonnet-4-6",
-        max_tokens: 1000,
-        system,
-        messages: [{ role: "user", content: userText }],
-      }),
-    });
+    index.html
+    src/main.jsx
+    src/App.jsx      ← アプリ本体（画面もAIへの指示文もすべてここ）
+    api/chat.js      ← AIを呼ぶサーバー関数。APIキーはここでしか使わない
 
-    if (!r.ok) {
-      const detail = await r.text();
-      console.error("anthropic error", r.status, detail);
-      return res.status(502).json({ error: "upstream error" });
-    }
+## 手元で動かす
 
-    const data = await r.json();
-    return res.status(200).json({ content: data.content });
-  } catch (e) {
-    console.error(e);
-    return res.status(500).json({ error: "server error" });
-  }
-}
+    npm install
+    npm run dev
+
+`.env.local` を作って自分のキーを入れる（このファイルはGitに上げない）：
+
+    ANTHROPIC_API_KEY=sk-ant-...
+
+キーは https://console.anthropic.com で発行する。
+
+## URLで配る（Vercel・無料枠）
+
+1. このフォルダをGitHubにpushする
+2. vercel.com にGitHubアカウントでログイン → New Project → このリポジトリを選ぶ
+3. Environment Variables に `ANTHROPIC_API_KEY` を登録する
+4. Deploy を押す → `https://〇〇.vercel.app` が発行される
+
+そのURLを配れば、スマホのブラウザでそのまま動く。
+
+## 配る前に必ず確認すること
+
+- **APIキーを `src/` の中に書かない。** ブラウザから丸見えになり、他人に使われて課金される。
+- Vercelの Usage で使用量アラートを設定しておく。
+- テスターには「記録はブラウザを閉じると消える」と伝える。保存機能はまだ無い。
+
+## 入っているもの
+
+- キャラメイク（名前・かみがた・かみの色・はだの色・ふくの色）
+- 3つの質問 → AIがロードマップを作る
+- 使い方の説明4枚（あとから「?」でいつでも読み直せる）
+- ジャーナリング（AIが3回問いかける）→ 気づきと次の一歩
+- マイコンパス（山道・価値観の集計・まとめレポート）
+- 見つける（記録から活動の方向を提案）
+
+## いまの制限（意図的にそうしている）
+
+- データを保存していない。リロードで消える。キャラも作り直しになる。
+- ログインが無い。
+- 「見つける」は活動のジャンルとキーワードまでしか出さない。実在の団体名をAIに作らせないため。
+
+## 次に足すとしたら
+
+1. 保存（Supabase等）とログイン
+2. 週次のふり返り通知
+3. Expo（React Native）へ移植してストア配信
